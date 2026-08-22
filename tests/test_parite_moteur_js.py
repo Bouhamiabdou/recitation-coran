@@ -26,6 +26,23 @@ pytestmark = pytest.mark.skipif(
 )
 
 
+# Le corpus complet compte 114 sourates ; comparer chacune en entier ferait
+# durer ce test plusieurs minutes par version de Python (le diff est quadratique
+# et Al-Baqara depasse 6000 mots). On borne donc a un echantillon deterministe,
+# en gardant les sourates structurellement interessantes : la plus longue (2),
+# la seule sans basmala (9), celles qui ont revele la divergence d'arrondi
+# (12, 34) et les plus courtes (108, 112, 114).
+SOURATES_IMPOSEES = (1, 2, 9, 12, 34, 108, 112, 114)
+SOURATES_TIREES = 16
+AYAT_MAX = 30
+
+
+def _selection_de_sourates(alea: random.Random, disponibles: list[int]) -> list[int]:
+    reste = [n for n in disponibles if n not in SOURATES_IMPOSEES]
+    tirees = alea.sample(reste, min(SOURATES_TIREES, len(reste)))
+    return sorted({*SOURATES_IMPOSEES, *tirees} & set(disponibles))
+
+
 def _corpus_de_cas() -> list[dict]:
     """Recitations mutees couvrant omission, ajout, substitution et permutation."""
     quran = default_quran()
@@ -33,8 +50,9 @@ def _corpus_de_cas() -> list[dict]:
     intrus = ["بسم", "الله", "امين", "سبحان"]
     cas: list[dict] = []
 
-    for numero in sorted(quran.surahs):
-        mots = quran.surah(numero).text.split()
+    for numero in _selection_de_sourates(alea, sorted(quran.surahs)):
+        fin = min(len(quran.surah(numero).ayat), AYAT_MAX)
+        mots = " ".join(a.text for a in quran.passage(numero, 1, fin)).split()
         variantes = {
             "exacte": " ".join(mots),
             "vide": "",
@@ -65,7 +83,7 @@ def _corpus_de_cas() -> list[dict]:
             variantes[f"mutation_{indice}"] = " ".join(copie)
 
         cas.extend(
-            {"surah": numero, "cle": f"{numero}/{nom}", "transcription": texte}
+            {"surah": numero, "fin": fin, "cle": f"{numero}/{nom}", "transcription": texte}
             for nom, texte in variantes.items()
         )
     return cas
@@ -79,7 +97,12 @@ def test_les_deux_moteurs_donnent_le_meme_resultat():
     attendu = [
         {
             "cle": c["cle"],
-            "ayat": [r.to_dict() for r in compare_passage(quran.passage(c["surah"]), c["transcription"])],
+            "ayat": [
+                r.to_dict()
+                for r in compare_passage(
+                    quran.passage(c["surah"], 1, c["fin"]), c["transcription"]
+                )
+            ],
         }
         for c in cas
     ]

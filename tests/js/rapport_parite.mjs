@@ -12,7 +12,7 @@ const entree = await new Promise((resoudre) => {
 
 const sortie = JSON.parse(entree).map((cas) => ({
   cle: cas.cle,
-  ayat: comparePassage(passage(cas.surah), cas.transcription),
+  ayat: comparePassage(passage(cas.surah, 1, cas.fin), cas.transcription),
 }));
 
 process.stdout.write(JSON.stringify(sortie));

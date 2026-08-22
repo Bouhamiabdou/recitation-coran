@@ -1,6 +1,6 @@
 // Le corpus est importe depuis le paquet Python : une seule source de verite
 // pour le texte de reference, partagee par les deux backends.
-import corpus from "../../../src/recitation_coran/data/quran-sample.json" with { type: "json" };
+import corpus from "../../../src/recitation_coran/data/quran.json" with { type: "json" };
 
 const PAR_NUMERO = new Map(
   corpus.surahs.map((s) => [
@@ -27,13 +27,24 @@ export function listeSourates() {
     }));
 }
 
+// Message d'erreur adapte au corpus charge : cf. Quran._message_sourate_absente
+// dans src/recitation_coran/quran.py, qui doit dire la meme chose.
+function messageSourateAbsente(numero) {
+  const connues = [...PAR_NUMERO.keys()].sort((a, b) => a - b);
+  const complet =
+    connues.length === 114 && connues[0] === 1 && connues[113] === 114;
+  if (complet) {
+    return `Sourate ${numero} inexistante : le Coran compte 114 sourates.`;
+  }
+  const apercu = connues.slice(0, 12).join(", ");
+  const suite = connues.length > 12 ? `, ... (${connues.length} sourates)` : "";
+  return `Sourate ${numero} absente du corpus charge (disponibles : ${apercu}${suite}).`;
+}
+
 export function sourate(numero) {
   const trouvee = PAR_NUMERO.get(numero);
   if (!trouvee) {
-    const connues = [...PAR_NUMERO.keys()].sort((a, b) => a - b).join(", ");
-    throw new QuranDataError(
-      `Sourate ${numero} absente du corpus charge (disponibles : ${connues}).`,
-    );
+    throw new QuranDataError(messageSourateAbsente(numero));
   }
   return trouvee;
 }

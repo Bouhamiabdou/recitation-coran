@@ -5,7 +5,7 @@ from recitation_coran.cli import main
 IKHLAS = "قل هو الله أحد الله الصمد لم يلد ولم يولد ولم يكن له كفوا أحد"
 
 
-def test_surahs_liste_lechantillon(capsys):
+def test_surahs_liste_le_corpus(capsys):
     assert main(["surahs"]) == 0
     out = capsys.readouterr().out
     assert "Al-Fatiha" in out
@@ -40,5 +40,5 @@ def test_check_json_est_exploitable(capsys):
 
 
 def test_sourate_inconnue_retourne_un_code_derreur(capsys):
-    assert main(["check", "--surah", "2", "--text", "..."]) == 1
+    assert main(["check", "--surah", "115", "--text", "..."]) == 1
     assert "Erreur" in capsys.readouterr().err

@@ -1,8 +1,10 @@
 """Acces au texte de reference.
 
-Un echantillon (Al-Fatiha et six sourates courtes) est integre au paquet pour
-que l'outil fonctionne sans installation supplementaire. Pour travailler sur le
-corpus complet, pointer `RECITATION_QURAN_DATA` vers un JSON de meme forme :
+Le corpus complet (114 sourates, 6236 ayat, texte uthmani) est integre au
+paquet : l'outil fonctionne sans installation ni configuration supplementaire.
+Voir `tools/construire_corpus.py` pour sa provenance et sa regeneration. Pour
+utiliser une autre edition, pointer `RECITATION_QURAN_DATA` vers un JSON de
+meme forme :
 
     {"surahs": [{"number": 1, "name": "...", "transliteration": "...",
                  "ayat": ["...", "..."]}]}
@@ -16,7 +18,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-_BUNDLED_DATA = Path(__file__).parent / "data" / "quran-sample.json"
+_BUNDLED_DATA = Path(__file__).parent / "data" / "quran.json"
 _DATA_ENV_VAR = "RECITATION_QURAN_DATA"
 
 
@@ -51,11 +53,20 @@ class Quran:
         try:
             return self.surahs[number]
         except KeyError:
-            known = ", ".join(str(n) for n in sorted(self.surahs))
-            raise QuranDataError(
-                f"Sourate {number} absente du corpus charge (disponibles : {known}). "
-                f"Definir {_DATA_ENV_VAR} pour utiliser un corpus complet."
-            ) from None
+            raise QuranDataError(self._message_sourate_absente(number)) from None
+
+    def _message_sourate_absente(self, number: int) -> str:
+        """Message d'erreur adapte : corpus complet ou corpus partiel."""
+        if set(self.surahs) == set(range(1, 115)):
+            return f"Sourate {number} inexistante : le Coran compte 114 sourates."
+        connus = sorted(self.surahs)
+        apercu = ", ".join(str(n) for n in connus[:12])
+        if len(connus) > 12:
+            apercu += f", ... ({len(connus)} sourates)"
+        return (
+            f"Sourate {number} absente du corpus charge (disponibles : {apercu}). "
+            f"Definir {_DATA_ENV_VAR} pour utiliser un autre corpus."
+        )
 
     def ayah(self, surah: int, number: int) -> Ayah:
         ayat = self.surah(surah).ayat
@@ -78,7 +89,7 @@ class Quran:
 
 
 def load_quran(path: str | os.PathLike[str] | None = None) -> Quran:
-    """Charge le corpus depuis `path`, sinon `RECITATION_QURAN_DATA`, sinon l'echantillon."""
+    """Charge le corpus depuis `path`, sinon `RECITATION_QURAN_DATA`, sinon celui du paquet."""
     source = Path(path) if path is not None else Path(os.environ.get(_DATA_ENV_VAR, _BUNDLED_DATA))
     raw = json.loads(source.read_text(encoding="utf-8"))
     surahs: dict[int, Surah] = {}

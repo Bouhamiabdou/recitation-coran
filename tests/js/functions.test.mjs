@@ -38,9 +38,17 @@ function requeteCheck(champs = {}) {
 }
 
 describe("fonction surahs", () => {
-  it("liste les sourates du corpus", async () => {
+  it("liste les 114 sourates du corpus", async () => {
     const corps = await (await surahs(new Request("https://exemple.test/surahs"))).json();
-    assert.deepEqual(corps.surahs.map((s) => s.number), [1, 103, 108, 110, 112, 113, 114]);
+    assert.equal(corps.surahs.length, 114);
+    assert.deepEqual(
+      corps.surahs.map((s) => s.number),
+      Array.from({ length: 114 }, (_, i) => i + 1),
+    );
+    assert.equal(
+      corps.surahs.reduce((total, s) => total + s.ayat, 0),
+      6236,
+    );
   });
 
   it("retourne le texte d'un passage", async () => {
@@ -50,10 +58,10 @@ describe("fonction surahs", () => {
     assert.deepEqual(corps.ayat.map((a) => a.number), [1, 2]);
   });
 
-  it("repond 404 pour une sourate absente", async () => {
-    const reponse = await surahs(new Request("https://exemple.test/surahs/2"));
+  it("repond 404 pour une sourate inexistante", async () => {
+    const reponse = await surahs(new Request("https://exemple.test/surahs/115"));
     assert.equal(reponse.status, 404);
-    assert.match((await reponse.json()).detail, /absente du corpus/);
+    assert.match((await reponse.json()).detail, /114 sourates/);
   });
 });
 
@@ -103,14 +111,66 @@ describe("fonction check", () => {
     assert.equal(reponse.status, 400);
   });
 
-  it("repond 404 pour une sourate absente", async () => {
+  it("repond 404 pour une sourate inexistante", async () => {
     env.set("RECITATION_API_KEY", "cle-test");
-    const reponse = await check(requeteCheck({ surah: "2" }));
+    const reponse = await check(requeteCheck({ surah: "115" }));
     assert.equal(reponse.status, 404);
   });
 
   it("refuse les methodes autres que POST", async () => {
     const reponse = await check(new Request("https://exemple.test/check"));
     assert.equal(reponse.status, 405);
+  });
+});
+
+// --- moteur de normalisation : rasm uthmani ---------------------------------
+// Ces regles doivent rester identiques a src/recitation_coran/normalize.py ;
+// test_parite_moteur_js.py verifie la parite sur l'ensemble du corpus.
+const { normalize, tokenize } = await import(
+  new URL("_shared/normalize.mjs", RACINE)
+);
+
+describe("normalisation du rasm uthmani", () => {
+  const HAMZA_SOUSCRITE = "\u0655";
+  const HAMZA_SUSCRITE = "\u0654";
+  const ESPACE_FINE = "\u2009";
+
+  it("assimile la hamza combinante sur support yaa a la forme precomposee", () => {
+    const decompose = "\u0627\u0645\u0631\u0650\u064A" + HAMZA_SOUSCRITE;
+    const precompose = "\u0627\u0645\u0631\u0650\u0626";
+    assert.equal(normalize(decompose), "\u0627\u0645\u0631\u0621");
+    assert.equal(normalize(decompose), normalize(precompose));
+  });
+
+  it("assimile la hamza combinante sur support waw a la forme precomposee", () => {
+    assert.equal(
+      normalize("\u0644\u0624\u0644\u0648" + HAMZA_SOUSCRITE),
+      normalize("\u0644\u0624\u0644\u0624"),
+    );
+  });
+
+  it("garde la hamza combinante posee sur un tatweel", () => {
+    assert.equal(
+      normalize("\u064A\u0633\u0640" + HAMZA_SUSCRITE + "\u0644"),
+      "\u064A\u0633\u0621\u0644",
+    );
+  });
+
+  it("fait converger le rasm uthmani et l'orthographe moderne", () => {
+    assert.equal(
+      normalize("\u0621\u0627\u0645\u0646\u0648\u0627"),
+      normalize("\u0622\u0645\u0646\u0648\u0627"),
+    );
+    assert.equal(
+      normalize("\u0627\u0644\u0642\u0631\u0621\u0627\u0646"),
+      normalize("\u0627\u0644\u0642\u0631\u0622\u0646"),
+    );
+  });
+
+  it("ne coupe pas un mot sur une espace fine", () => {
+    assert.deepEqual(
+      tokenize("\u0641\u0627\u062F\u0631" + ESPACE_FINE + "\u062A\u0645"),
+      ["\u0641\u0627\u062F\u0631\u062A\u0645"],
+    );
   });
 });
