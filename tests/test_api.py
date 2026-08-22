@@ -28,8 +28,8 @@ def test_texte_dune_sourate(client):
     assert [a["number"] for a in payload["ayat"]] == [1, 2]
 
 
-def test_sourate_absente_renvoie_404(client):
-    assert client.get("/surahs/2").status_code == 404
+def test_sourate_inexistante_renvoie_404(client):
+    assert client.get("/surahs/115").status_code == 404
 
 
 def test_check_retourne_le_rapport(client):

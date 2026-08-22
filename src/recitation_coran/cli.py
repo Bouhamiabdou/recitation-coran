@@ -7,7 +7,7 @@ import json
 import sys
 from pathlib import Path
 
-from .compare import AyahResult, WordStatus, compare_passage
+from .compare import AyahResult, WordStatus, arrondi, compare_passage
 from .quran import QuranDataError, default_quran
 from .transcription import TranscriptionError, transcribe_file
 
@@ -26,7 +26,7 @@ def _print_report(results: list[AyahResult], transcription: str, verbose: bool) 
     print()
     for result in results:
         comparison = result.comparison
-        percent = round(comparison.accuracy * 100)
+        percent = int(arrondi(comparison.accuracy * 100, 0))
         print(f"Ayah {result.ayah.number:>3} — {percent:>3}%  {result.ayah.text}")
         if verbose or comparison.errors:
             for word in comparison.errors:
@@ -38,7 +38,7 @@ def _print_report(results: list[AyahResult], transcription: str, verbose: bool) 
                     detail = f"    · «{word.recited}» {_STATUS_MARK[word.status]}"
                 print(detail)
     print()
-    overall = round(correct / total * 100) if total else 0
+    overall = int(arrondi(correct / total * 100, 0)) if total else 0
     print(f"Score global : {overall}%  ({correct}/{total} mots)")
 
 

@@ -1,4 +1,4 @@
-from recitation_coran.compare import WordStatus, compare, compare_passage
+from recitation_coran.compare import WordStatus, arrondi, compare, compare_passage
 from recitation_coran.quran import default_quran
 
 IKHLAS = "قل هو الله أحد الله الصمد لم يلد ولم يولد ولم يكن له كفوا أحد"
@@ -76,3 +76,23 @@ def test_compare_passage_localise_lerreur_sur_la_bonne_ayah():
 
 def test_compare_passage_sur_liste_vide():
     assert compare_passage([], "quoi que ce soit") == []
+
+
+# --- arrondi ----------------------------------------------------------------
+# Les scores publies doivent etre identiques cote Python et cote JavaScript
+# (deploiement Netlify). `round()` arrondit au pair le plus proche, `toFixed`
+# arrondit au superieur : sur une egalite exacte les deux moteurs divergeaient.
+
+def test_arrondi_va_vers_le_haut_sur_une_egalite_exacte():
+    assert arrondi(0.03125) == 0.0313      # round(0.03125, 4) donnerait 0.0312
+    assert arrondi(0.5, 0) == 1.0          # round(0.5) donnerait 0
+    assert arrondi(1.5, 0) == 2.0
+
+
+def test_le_score_publie_utilise_larrondi_superieur():
+    # 32 mots de reference dont un seul correct : accuracy = 1/32 = 0,03125 pile.
+    reference = " ".join(["قل"] + ["الله"] * 31)
+    result = compare(reference, "قل")
+    assert result.reference_length == 32
+    assert result.correct == 1
+    assert result.to_dict()["accuracy"] == 0.0313

@@ -23,7 +23,7 @@ LiteLLM… Changer de fournisseur ne demande que de changer l'URL de base.
 | `RECITATION_API_BASE` | URL de base du service | `https://api.openai.com/v1` |
 | `RECITATION_API_MODEL` | Modèle de transcription | `whisper-1` |
 | `RECITATION_API_LANGUAGE` | Langue passée au service | `ar` |
-| `RECITATION_QURAN_DATA` | Corpus coranique à utiliser | échantillon intégré |
+| `RECITATION_QURAN_DATA` | Corpus coranique à utiliser | corpus complet intégré |
 
 ```bash
 export RECITATION_API_KEY="votre-cle"
@@ -71,10 +71,10 @@ Exemple de rapport :
 ```
 Transcription : قل هو الله احد الله الصمد لم يلد ولم يولد ولم يكن له كفو
 
-Ayah   1 — 100%  قل هو الله أحد
-Ayah   2 — 100%  الله الصمد
-Ayah   3 — 100%  لم يلد ولم يولد
-Ayah   4 —  60%  ولم يكن له كفوا أحد
+Ayah   1 — 100%  قُلۡ هُوَ ٱللَّهُ أَحَدٌ
+Ayah   2 — 100%  ٱللَّهُ ٱلصَّمَدُ
+Ayah   3 — 100%  لَمۡ يَلِدۡ وَلَمۡ يُولَدۡ
+Ayah   4 —  60%  وَلَمۡ يَكُن لَّهُۥ كُفُوًا أَحَدُۢ
     · «كفو» au lieu de «كفوا»
     · «احد» manque
 
@@ -147,6 +147,19 @@ for resultat in compare_passage(passage, transcription):
    commune : suppression des harakat, du tatweel et des signes de waqf,
    unification des hamzas et alifs (`أ إ آ ٱ` → `ا`), de `ة`→`ه` et `ى`→`ي`.
    Une récitation transcrite sans vocalisation n'est donc jamais pénalisée.
+
+   Le texte de référence étant en rasm uthmani, trois règles rapprochent son
+   orthographe de celle que produisent les services de transcription :
+
+   - la **hamza combinante** (`U+0654`, `U+0655`) porte une consonne et non une
+     vocalisation ; la retirer avec les harakat ferait disparaître un phonème.
+     Posée sur un support yâ' ou wâw, le support n'est qu'un siège et disparaît
+     avec elle — `ٱمۡرِيٕ` et `ٱمْرِئ` donnent le même mot ;
+   - `ءا` écrit en toutes lettres est ramené à `ا`, comme l'est déjà `آ` : sans
+     cela `ءامنوا` (rasm) et `آمنوا` (transcription) seraient deux mots
+     différents, et 1241 versets signaleraient une erreur inexistante ;
+   - l'**espace fine** (`U+2009`), utilisée par certaines éditions pour caler
+     une hamza suscrite, ne coupe pas un mot.
 2. **Alignement** (`compare.py`) — un diff mot à mot
    (`difflib.SequenceMatcher`) classe chaque mot en `correct`, `manquant`,
    `ajouté` ou `remplacé`, avec sa position dans la référence.
@@ -158,12 +171,49 @@ Les mots ajoutés (bruit, `بسم الله` d'introduction, reprises) sont signa
 mais ne réduisent pas le score, qui mesure la part du texte de référence
 correctement récitée.
 
+Les scores sont arrondis **au supérieur sur une égalité exacte**, des deux
+côtés : `round()` en Python arrondit au pair le plus proche et `toFixed` en
+JavaScript au supérieur, ce qui faisait diverger les deux moteurs dès qu'un
+score tombait pile sur un demi (1/32 des mots corrects, par exemple).
+
+### Ce que la comparaison ne fait pas
+
+Elle vérifie les **mots**, pas le **tajwid** : un mot omis, ajouté ou remplacé
+est détecté, mais rien n'est dit des makhârij, des madd ou du ghunna. C'est un
+contrôle de mémorisation, pas un correcteur de prononciation.
+
+Deux conventions orthographiques restent non résolues, sur une dizaine de
+versets : la soudure des mots (`بعدما` contre `بعد ما`) et l'écriture de
+l'alif suscrit. Selon l'orthographe rendue par le service de transcription,
+ces mots peuvent être comptés faux.
+
 ## Corpus
 
-Le paquet embarque un échantillon (Al-Fatiha, Al-Asr, Al-Kawthar, An-Nasr,
-Al-Ikhlas, Al-Falaq, An-Nas) pour fonctionner sans installation
-supplémentaire. Pour le texte complet, pointer `RECITATION_QURAN_DATA` vers un
-JSON de même forme :
+Le paquet embarque **le Coran complet** : 114 sourates, 6236 ayat, texte
+uthmani. Aucune configuration n'est nécessaire.
+
+Le texte provient de [The Noble Qur'an Encyclopedia](https://quranenc.com),
+distribué par le paquet npm `quran-json@3.1.2`. Il a été **recoupé avec une
+seconde source indépendante** (le texte de [Tanzil.net](https://tanzil.net),
+via le paquet npm `quran@0.0.9`) : les 6236 ayat concordent à 99,84 % après
+normalisation, et les 10 écarts restants sont des conventions orthographiques
+(soudure de `بعدما`/`بعد ما`, écriture de l'alif suscrit), sans divergence
+réelle de texte. `tests/test_corpus_complet.py` verrouille la structure :
+numérotation Hafs, aucune ayah vide, et aucune basmala préfixée à l'ayah 1 —
+certaines éditions la collent au début de chaque sourate, ce qui fausserait le
+score de toutes les premières ayat.
+
+Pour régénérer le fichier :
+
+```bash
+npm install quran-json@3.1.2
+python tools/construire_corpus.py node_modules/quran-json/dist/quran.json
+```
+
+Le script refuse de produire un corpus qui ne respecte pas la numérotation Hafs.
+
+Pour utiliser une autre édition, pointer `RECITATION_QURAN_DATA` vers un JSON de
+même forme :
 
 ```json
 {"surahs": [{"number": 1, "name": "الفاتحة", "transliteration": "Al-Fatiha",

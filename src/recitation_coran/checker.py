@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .compare import AyahResult, compare_passage
+from .compare import AyahResult, arrondi, compare_passage
 from .quran import Quran, default_quran
 from .transcription import Transcriber
 
@@ -28,7 +28,7 @@ class RecitationReport:
             "surah": self.surah,
             "surah_name": self.surah_name,
             "transcription": self.transcription,
-            "accuracy": round(self.accuracy, 4),
+            "accuracy": arrondi(self.accuracy),
             "ayat": [a.to_dict() for a in self.ayat],
         }
 

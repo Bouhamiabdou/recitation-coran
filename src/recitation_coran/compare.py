@@ -8,11 +8,25 @@ a l'utilisateur ou il a saute, ajoute ou change un mot.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from decimal import ROUND_HALF_UP, Decimal
 from difflib import SequenceMatcher
 from enum import Enum
 
 from .normalize import tokenize
 from .quran import Ayah
+
+
+def arrondi(valeur: float, decimales: int = 4) -> float:
+    """Arrondit au superieur a la moitie, comme `toFixed` en JavaScript.
+
+    `round()` en Python arrondit au pair le plus proche : `round(0.03125, 4)`
+    donne 0.0312 la ou JavaScript donne 0.0313. Sur des passages assez longs ces
+    egalites exactes finissent par se produire (1/32 des mots corrects, par
+    exemple) et font diverger les deux moteurs. Les scores doivent etre
+    identiques des deux cotes : cf. tests/test_parite_moteur_js.py.
+    """
+    quantum = Decimal(1).scaleb(-decimales)
+    return float(Decimal(valeur).quantize(quantum, rounding=ROUND_HALF_UP))
 
 
 class WordStatus(str, Enum):
@@ -71,7 +85,7 @@ class ComparisonResult:
         return {
             "reference": self.reference,
             "transcription": self.transcription,
-            "accuracy": round(self.accuracy, 4),
+            "accuracy": arrondi(self.accuracy),
             "counts": {
                 "reference_words": self.reference_length,
                 "correct": self.correct,
