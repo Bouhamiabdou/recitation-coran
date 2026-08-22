@@ -17,6 +17,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
@@ -37,3 +41,17 @@ jobs:
         run: |
           recitation-coran surahs
           recitation-coran check --surah 112 --text "قل هو الله احد الله الصمد لم يلد ولم يولد ولم يكن له كفوا احد"
+
+  node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Tester les fonctions Netlify
+        # Aucune dependance npm : les fonctions n'utilisent que des API du
+        # runtime, et l'objet Netlify est simule par le harnais de test.
+        run: node --test tests/js/*.test.mjs

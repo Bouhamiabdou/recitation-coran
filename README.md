@@ -101,6 +101,36 @@ curl -X POST http://localhost:8000/check \
 
 Documentation interactive de l'API sur <http://localhost:8000/docs>.
 
+## Déploiement sur Netlify
+
+Netlify n'exécute que du Node.js, jamais du Python. L'application déployée
+repose donc sur deux fonctions serverless (`netlify/functions/`) qui
+reproduisent le contrat des routes `/surahs` et `/check` de l'API FastAPI :
+la **même page HTML** fonctionne avec les deux backends, et le corpus
+coranique est importé depuis le paquet Python — une seule source de vérité.
+
+Le moteur (normalisation, alignement) existe donc en deux exemplaires, Python
+et JavaScript. `tests/test_parite_moteur_js.py` compare les deux sur plus de
+300 récitations mutées et échoue à la moindre divergence : **toute
+modification de `normalize.py` ou `compare.py` doit être répercutée dans
+`netlify/functions/_shared/`.**
+
+Déploiement :
+
+```bash
+netlify deploy --build --prod
+```
+
+Puis définir la clé d'API dans *Site configuration → Environment variables* :
+
+| Variable | Obligatoire |
+| --- | --- |
+| `RECITATION_API_KEY` | oui |
+| `RECITATION_API_BASE` / `RECITATION_API_MODEL` / `RECITATION_API_LANGUAGE` | non |
+
+La clé reste côté serveur : la fonction `check` appelle le service de
+transcription, le navigateur ne la voit jamais.
+
 ## Utilisation comme bibliothèque
 
 ```python
@@ -143,5 +173,6 @@ JSON de même forme :
 ## Tests
 
 ```bash
-pytest
+pytest                       # moteur Python, CLI, API
+node --test tests/js/*.test.mjs   # fonctions Netlify
 ```

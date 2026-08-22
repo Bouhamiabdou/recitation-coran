@@ -7,3 +7,5 @@ dist/
 venv/
 .pytest_cache/
 .env
+.netlify/
+node_modules/

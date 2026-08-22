@@ -1,0 +1,8 @@
+# La page publiee est celle du paquet Python : un seul fichier HTML sert
+# l'API FastAPI locale et le deploiement Netlify.
+[build]
+  publish = "src/recitation_coran/static"
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
