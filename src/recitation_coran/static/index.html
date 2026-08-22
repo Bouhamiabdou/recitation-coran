@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Récitation du Coran</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E%F0%9F%93%96%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --fond: #fbfaf7;
+    --carte: #ffffff;
+    --texte: #1f2421;
+    --discret: #6b7280;
+    --bord: #e3e0d8;
+    --accent: #0f766e;
+    --correct: #15803d;
+    --manquant: #b91c1c;
+    --remplace: #b45309;
+    --ajoute: #6b7280;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fond: #14181a; --carte: #1c2124; --texte: #e8e6e1; --discret: #9aa3ab;
+      --bord: #2f3639; --accent: #2dd4bf; --correct: #4ade80; --manquant: #f87171;
+      --remplace: #fbbf24; --ajoute: #9aa3ab;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 1.5rem 1rem 4rem;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--fond); color: var(--texte); line-height: 1.6;
+  }
+  main { max-width: 46rem; margin: 0 auto; }
+  h1 { font-size: 1.4rem; margin: 0 0 .25rem; }
+  .sous-titre { color: var(--discret); margin: 0 0 1.5rem; font-size: .95rem; }
+  .carte {
+    background: var(--carte); border: 1px solid var(--bord);
+    border-radius: .75rem; padding: 1.25rem; margin-bottom: 1rem;
+  }
+  label { display: block; font-weight: 600; font-size: .85rem; margin-bottom: .35rem; }
+  select, input[type="number"] {
+    width: 100%; padding: .55rem .65rem; font: inherit; color: inherit;
+    background: var(--fond); border: 1px solid var(--bord); border-radius: .5rem;
+  }
+  .grille { display: grid; grid-template-columns: 1fr 6rem 6rem; gap: .75rem; }
+  @media (max-width: 30rem) { .grille { grid-template-columns: 1fr; } }
+  .actions { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-top: 1rem; }
+  button {
+    font: inherit; font-weight: 600; padding: .6rem 1.1rem; border-radius: .5rem;
+    border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer;
+  }
+  button.secondaire { background: transparent; color: var(--accent); }
+  button[disabled] { opacity: .5; cursor: not-allowed; }
+  button.enregistre { background: var(--manquant); border-color: var(--manquant); }
+  .etat { color: var(--discret); font-size: .9rem; }
+  .ayah { padding: .85rem 0; border-top: 1px solid var(--bord); }
+  .ayah:first-child { border-top: 0; }
+  .entete-ayah {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: .8rem; color: var(--discret); margin-bottom: .35rem;
+  }
+  .score { font-weight: 700; }
+  .texte-arabe {
+    direction: rtl; text-align: right; font-size: 1.55rem; line-height: 2.4;
+    font-family: "Amiri", "Scheherazade New", "Traditional Arabic", serif;
+  }
+  .mot { padding: 0 .12em; border-radius: .2em; }
+  .mot.correct { color: var(--correct); }
+  .mot.manquant { color: var(--manquant); text-decoration: underline wavy; }
+  .mot.remplace { color: var(--remplace); }
+  .mot.ajoute { color: var(--ajoute); font-size: .75em; opacity: .8; }
+  .mot .recite { font-size: .7em; color: var(--discret); }
+  .legende { display: flex; flex-wrap: wrap; gap: 1rem; font-size: .8rem; color: var(--discret); margin-top: 1rem; }
+  .legende span::before { content: "■ "; }
+  .global { font-size: 1.1rem; font-weight: 700; margin-bottom: .75rem; }
+  .transcription {
+    direction: rtl; text-align: right; color: var(--discret);
+    font-size: 1rem; margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--bord);
+  }
+  .erreur { color: var(--manquant); }
+  .cache { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Récitation du Coran</h1>
+  <p class="sous-titre">Récitez un passage, puis comparez-le au texte de référence.</p>
+
+  <section class="carte">
+    <div class="grille">
+      <div>
+        <label for="sourate">Sourate</label>
+        <select id="sourate"></select>
+      </div>
+      <div>
+        <label for="debut">De l'ayah</label>
+        <input id="debut" type="number" min="1" placeholder="1">
+      </div>
+      <div>
+        <label for="fin">À l'ayah</label>
+        <input id="fin" type="number" min="1" placeholder="fin">
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="micro">Enregistrer</button>
+      <button id="choisir" class="secondaire" type="button">Choisir un fichier</button>
+      <input id="fichier" type="file" accept="audio/*" class="cache">
+      <span id="etat" class="etat"></span>
+    </div>
+    <audio id="lecture" controls class="cache" style="width:100%;margin-top:1rem"></audio>
+  </section>
+
+  <section id="resultat" class="carte cache"></section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const LIBELLE = { correct: "correct", manquant: "manquant", ajoute: "ajouté", remplace: "remplacé" };
+
+let enregistreur = null;
+let morceaux = [];
+
+function etat(message, erreur = false) {
+  $("etat").textContent = message;
+  $("etat").classList.toggle("erreur", erreur);
+}
+
+async function chargerSourates() {
+  try {
+    const reponse = await fetch("/surahs");
+    const { surahs } = await reponse.json();
+    $("sourate").innerHTML = surahs
+      .map((s) => `<option value="${s.number}">${s.number} — ${s.transliteration} (${s.name})</option>`)
+      .join("");
+  } catch {
+    etat("Impossible de charger la liste des sourates.", true);
+  }
+}
+
+function rendreMot(mot) {
+  const classe = `mot ${mot.status}`;
+  if (mot.status === "remplace") {
+    return `<span class="${classe}" title="attendu : ${mot.expected}">${mot.expected}` +
+           ` <span class="recite">(${mot.recited})</span></span>`;
+  }
+  if (mot.status === "ajoute") {
+    return `<span class="${classe}" title="mot ajouté">+${mot.recited}</span>`;
+  }
+  const texte = mot.expected ?? mot.recited;
+  return `<span class="${classe}" title="${LIBELLE[mot.status]}">${texte}</span>`;
+}
+
+function rendreRapport(rapport) {
+  const pourcent = Math.round(rapport.accuracy * 100);
+  const ayat = rapport.ayat.map((ayah) => `
+    <div class="ayah">
+      <div class="entete-ayah">
+        <span>Ayah ${ayah.ayah}</span>
+        <span class="score">${Math.round(ayah.accuracy * 100)}%</span>
+      </div>
+      <div class="texte-arabe">${ayah.words.map(rendreMot).join(" ")}</div>
+    </div>`).join("");
+
+  $("resultat").innerHTML = `
+    <div class="global">Score global : ${pourcent}%</div>
+    ${ayat}
+    <div class="legende">
+      <span style="color:var(--correct)">correct</span>
+      <span style="color:var(--manquant)">manquant</span>
+      <span style="color:var(--remplace)">remplacé</span>
+      <span style="color:var(--ajoute)">ajouté</span>
+    </div>
+    <div class="transcription"><strong>Transcription :</strong> ${rapport.transcription || "(vide)"}</div>`;
+  $("resultat").classList.remove("cache");
+}
+
+async function evaluer(blob, nom) {
+  const donnees = new FormData();
+  donnees.append("audio", blob, nom);
+  donnees.append("surah", $("sourate").value);
+  if ($("debut").value) donnees.append("start", $("debut").value);
+  if ($("fin").value) donnees.append("end", $("fin").value);
+
+  etat("Analyse en cours…");
+  try {
+    const reponse = await fetch("/check", { method: "POST", body: donnees });
+    const corps = await reponse.json();
+    if (!reponse.ok) {
+      etat(corps.detail || `Erreur ${reponse.status}`, true);
+      return;
+    }
+    etat("");
+    rendreRapport(corps);
+  } catch (erreur) {
+    etat(`Envoi impossible : ${erreur.message}`, true);
+  }
+}
+
+$("micro").addEventListener("click", async () => {
+  if (enregistreur && enregistreur.state === "recording") {
+    enregistreur.stop();
+    return;
+  }
+  if (!navigator.mediaDevices?.getUserMedia) {
+    etat("Micro indisponible ici : utilisez « Choisir un fichier ».", true);
+    return;
+  }
+  try {
+    const flux = await navigator.mediaDevices.getUserMedia({ audio: true });
+    enregistreur = new MediaRecorder(flux);
+    morceaux = [];
+    enregistreur.ondataavailable = (e) => e.data.size && morceaux.push(e.data);
+    enregistreur.onstop = () => {
+      flux.getTracks().forEach((piste) => piste.stop());
+      $("micro").textContent = "Enregistrer";
+      $("micro").classList.remove("enregistre");
+      const blob = new Blob(morceaux, { type: enregistreur.mimeType || "audio/webm" });
+      $("lecture").src = URL.createObjectURL(blob);
+      $("lecture").classList.remove("cache");
+      evaluer(blob, "recitation.webm");
+    };
+    enregistreur.start();
+    $("micro").textContent = "Arrêter";
+    $("micro").classList.add("enregistre");
+    etat("Enregistrement… récitez, puis appuyez sur « Arrêter ».");
+  } catch {
+    etat("Accès au micro refusé.", true);
+  }
+});
+
+$("choisir").addEventListener("click", () => $("fichier").click());
+$("fichier").addEventListener("change", (e) => {
+  const fichier = e.target.files[0];
+  if (!fichier) return;
+  $("lecture").src = URL.createObjectURL(fichier);
+  $("lecture").classList.remove("cache");
+  evaluer(fichier, fichier.name);
+});
+
+chargerSourates();
+</script>
+</body>
+</html>

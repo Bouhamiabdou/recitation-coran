@@ -1,11 +1,15 @@
-"""API HTTP (FastAPI) exposant les memes fonctions que la CLI.
+"""API HTTP (FastAPI) et application web.
 
-Lancement : `uvicorn recitation_coran.api:app --reload`
+Lancement : `uvicorn recitation_coran.api:app --reload`, puis ouvrir
+`http://localhost:8000/` pour l'interface, ou `/docs` pour l'API.
 """
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse
 
 from .checker import check_recitation
 from .quran import QuranDataError, default_quran
@@ -17,6 +21,8 @@ app = FastAPI(
     version="0.1.0",
 )
 
+_INDEX = Path(__file__).parent / "static" / "index.html"
+
 
 def get_transcriber() -> Transcriber:
     """Dependance surchargeable dans les tests via `app.dependency_overrides`."""
@@ -24,6 +30,12 @@ def get_transcriber() -> Transcriber:
         return ApiTranscriber.from_env()
     except TranscriptionError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def index() -> FileResponse:
+    """Sert l'application web (enregistrement au micro et rapport visuel)."""
+    return FileResponse(_INDEX, media_type="text/html")
 
 
 @app.get("/health")

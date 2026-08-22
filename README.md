@@ -29,6 +29,23 @@ LiteLLM… Changer de fournisseur ne demande que de changer l'URL de base.
 export RECITATION_API_KEY="votre-cle"
 ```
 
+## Application web
+
+```bash
+pip install -e ".[api]"
+export RECITATION_API_KEY="votre-cle"
+uvicorn recitation_coran.api:app --reload
+```
+
+Ouvrir <http://localhost:8000/> : choisir la sourate (et éventuellement un
+intervalle d'ayat), appuyer sur **Enregistrer**, réciter, puis **Arrêter**.
+Le rapport s'affiche avec le texte de référence colorié — mot correct,
+manquant, remplacé ou ajouté — et un score par ayah.
+
+Le bouton **Choisir un fichier** accepte un enregistrement existant ; c'est
+aussi la solution de repli quand le micro n'est pas disponible (le navigateur
+n'autorise `getUserMedia` que sur `localhost` ou en HTTPS).
+
 ## Utilisation en ligne de commande
 
 ```bash
@@ -66,12 +83,11 @@ Score global : 87%  (13/15 mots)
 
 ## API HTTP
 
-```bash
-uvicorn recitation_coran.api:app --reload
-```
+Le même serveur expose l'application web et l'API :
 
 | Route | Description |
 | --- | --- |
+| `GET /` | Application web |
 | `GET /health` | État du service |
 | `GET /surahs` | Sourates disponibles |
 | `GET /surahs/{n}?start=&end=` | Texte d'un passage |
@@ -83,7 +99,7 @@ curl -X POST http://localhost:8000/check \
   -F surah=112
 ```
 
-Documentation interactive sur `http://localhost:8000/docs`.
+Documentation interactive de l'API sur <http://localhost:8000/docs>.
 
 ## Utilisation comme bibliothèque
 

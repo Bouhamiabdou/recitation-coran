@@ -32,7 +32,7 @@ recitation-coran = "recitation_coran.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-recitation_coran = ["data/*.json"]
+recitation_coran = ["data/*.json", "static/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

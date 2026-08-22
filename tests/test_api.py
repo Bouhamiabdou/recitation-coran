@@ -77,3 +77,16 @@ def test_sans_cle_api_le_service_repond_503(client, monkeypatch):
         data={"surah": "112"},
     )
     assert response.status_code == 503
+
+
+def test_la_page_est_servie_a_la_racine(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert "Récitation du Coran" in response.text
+
+
+def test_la_page_utilise_les_routes_de_lapi(client):
+    page = client.get("/").text
+    assert 'fetch("/surahs")' in page
+    assert '"/check"' in page
