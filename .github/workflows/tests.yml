@@ -1,0 +1,57 @@
+name: tests
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Installer le paquet et ses dependances de test
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Lancer la suite de tests
+        # Aucune cle d'API n'est necessaire : le client de transcription est
+        # teste via httpx.MockTransport et l'API via dependency_overrides.
+        run: pytest -q
+
+      - name: Verifier la CLI sur le paquet installe
+        run: |
+          recitation-coran surahs
+          recitation-coran check --surah 112 --text "قل هو الله احد الله الصمد لم يلد ولم يولد ولم يكن له كفوا احد"
+
+  node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Tester les fonctions Netlify
+        # Aucune dependance npm : les fonctions n'utilisent que des API du
+        # runtime, et l'objet Netlify est simule par le harnais de test.
+        run: node --test tests/js/*.test.mjs
